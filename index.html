@@ -973,23 +973,28 @@ $('list').addEventListener('change', e => {
 });
 
 // ===== Gui bai qua bot Telegram =====
-// Trinh duyet KHONG cho trang web tu day file sang Telegram. Nut nay mo san
-// khung "chia se" cua Telegram voi link + doan can cat -> nguoi dung chi cham
-// vao bot la gui. Bot (chay tren PC) se tai, cat start->end, gui file nhac ve.
-function dlRange(it) {
-  const s = it.start || 0;
-  if (!s && it.end == null) return '';                        // full bai
-  return fmt(s) + '-' + (it.end != null ? fmt(it.end) : '');  // vd 0:30-2:45 hoac 0:30-
-}
-function sendToBot(i) {
+// Bam ✈ -> goi thang vao bot.py dang chay tren may (cong localhost). Bot se
+// TAI FILE NHAC, cat start->end, roi DAY FILE AUDIO vao Telegram cua minh.
+// Khong share link. (Chi chay khi bot.py dang mo tren cung may voi web.)
+// ✓ = bot da gui file ve Telegram ; ✗ = bot chua chay (mo bot.py roi bam lai).
+const BOT_LOCAL = 'http://localhost:8799/dl';
+async function sendToBot(i) {
   const it = items[i];
   if (!it) return;
-  const range = dlRange(it);
-  const url = 'https://t.me/share/url?url=' + encodeURIComponent(it.url) +
-              (range ? '&text=' + encodeURIComponent(range) : '');
-  window.open(url, '_blank');
   const btn = document.querySelector('[data-tg="' + i + '"]');
-  if (btn) { const old = btn.textContent; btn.textContent = '✓'; setTimeout(() => { btn.textContent = old; }, 1200); }
+  const flash = (t) => { if (btn) { btn.textContent = t; setTimeout(() => { btn.textContent = '✈'; }, 1600); } };
+  flash('…');
+  try {
+    const res = await fetch(BOT_LOCAL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: it.url, start: it.start || 0, end: it.end == null ? null : it.end })
+    });
+    const j = await res.json().catch(() => ({}));
+    flash(res.ok && j.ok ? '✓' : '✗');
+  } catch (e) {
+    flash('✗');   // khong goi duoc bot -> bot chua chay (hoac dang o dien thoai)
+  }
 }
 
 // ===== Song nhac =====
