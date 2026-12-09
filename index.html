@@ -950,6 +950,7 @@ function render() {
         </div>
       </div>
       <div class="acts">
+        <button data-tg="${i}" title="Gửi bài này qua bot Telegram">✈</button>
         <button data-mv="${i}" data-d="-1" title="Lên">↑</button>
         <button data-mv="${i}" data-d="1" title="Xuống">↓</button>
         <button class="del" data-del="${i}" title="Xoá">✕</button>
@@ -960,6 +961,7 @@ function render() {
 $('list').addEventListener('click', e => {
   const t = e.target;
   if (t.tagName === 'INPUT') return;
+  if (t.dataset.tg != null) return sendToBot(+t.dataset.tg);
   if (t.dataset.del != null) return remove(+t.dataset.del);
   if (t.dataset.mv != null) return move(+t.dataset.mv, +t.dataset.d);
   const info = t.closest('[data-play]');
@@ -969,6 +971,34 @@ $('list').addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.f) editField(+t.dataset.i, t.dataset.f, t.value);
 });
+
+// ===== Gui bai qua bot Telegram =====
+// Web tinh khong tu dieu khien bot duoc, nen nut nay: copy san "link start end"
+// + mo thang chat bot -> nguoi dung chi dan + gui. Bot (chay tren PC) se tai,
+// cat start->end, gui file nhac ve Telegram.
+let tgBot = localStorage.getItem('tgBot') || '';
+function botText(it) {
+  const parts = [it.url];
+  if ((it.start || 0) > 0 || it.end != null) parts.push(fmt(it.start || 0));
+  if (it.end != null) parts.push(fmt(it.end));
+  return parts.join(' ');
+}
+function sendToBot(i) {
+  const it = items[i];
+  if (!it) return;
+  const text = botText(it);
+  // copy san de dan vao bot (khong await -> giu user-gesture cho window.open)
+  try { navigator.clipboard.writeText(text); } catch (e) {}
+  // lan dau hoi @username bot, luu lai cho lan sau
+  if (!tgBot) {
+    const v = (prompt('Nhập @username bot Telegram của mày (vd: mymusic_bot, không cần @):') || '').trim().replace(/^@/, '');
+    if (v) { tgBot = v; localStorage.setItem('tgBot', v); }
+  }
+  if (tgBot) window.open('https://t.me/' + encodeURIComponent(tgBot), '_blank');
+  // bao da copy
+  const btn = document.querySelector('[data-tg="' + i + '"]');
+  if (btn) { const old = btn.textContent; btn.textContent = '✓'; setTimeout(() => { btn.textContent = old; }, 1200); }
+}
 
 // ===== Song nhac =====
 // SoundCloud khong cho doc du lieu am thanh tu iframe, nen song duoc mo phong theo trang thai phat
