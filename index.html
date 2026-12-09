@@ -646,6 +646,10 @@ let playing = false;
 let duration = 0;
 let preloadTimer = null;
 let mainLoading = false; // dang tai bai nguoi dung chon -> khong cho tai truoc chen ngang
+// Moc vi tri that gan nhat (de uoc luong vi tri bang dong ho khi tab an, iframe ngung bao)
+let anchorWall = 0;   // Date.now() luc co vi tri that gan nhat
+let anchorPos = 0;    // vi tri (giay) tuong ung anchorWall
+let activateWall = 0; // Date.now() luc bat dau segment (de settle seek khi tab an)
 
 const norm = u => String(u).replace(/^https?:\/\/(www\.|m\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
 const bigArt = u => u ? u.replace('-large.', '-t500x500.') : '';
@@ -665,6 +669,7 @@ function handlePos(p, ms) {
   if (switching) return;
   const it = items[cur];
   const pos = ms / 1000;
+  anchorWall = Date.now(); anchorPos = pos; // moc vi tri that -> uoc luong khi tab an
   const start = it.start || 0;
   const end = it.end != null ? it.end : (duration || null);
   if (end) $('prog').style.width = Math.min(100, Math.max(0, (pos - start) / (end - start) * 100)) + '%';
@@ -726,6 +731,8 @@ function activate(p) {
   p.ready = false;
   const ms = (items[cur].start || 0) * 1000;
   p.seekTarget = ms; p.reseeked = false;
+  activateWall = Date.now();
+  anchorWall = Date.now(); anchorPos = (items[cur].start || 0);
   p.w.setVolume(100);
   p.w.play();
   if (ms > 0) p.w.seekTo(ms);
@@ -846,6 +853,23 @@ P.forEach(p => {
   const p = A();
   if (cur < 0 || !playing) return;
   p.w.getPosition(ms => handlePos(p, ms));
+
+  // Du phong khi tab bi an / mat focus: trinh duyet bop iframe nen SoundCloud ngung
+  // bao vi tri + FINISH -> tu uoc luong vi tri bang dong ho that de van chuyen bai.
+  if (switching) return;
+  const it = items[cur];
+  if (!it) return;
+  if (p.seekTarget != null) {
+    // tab an: handlePos khong chay de settle seek -> settle bang dong ho sau 2s
+    if (Date.now() - activateWall > 2000) { p.seekTarget = null; switching = false; }
+    return;
+  }
+  // Chi uoc luong khi iframe dang "im" (>1.2s khong bao vi tri that)
+  if (Date.now() - anchorWall > 1200) {
+    const est = anchorPos + (Date.now() - anchorWall) / 1000;
+    const endSec = it.end != null ? it.end : (duration || null);
+    if (endSec != null && est >= endSec) segmentDone();
+  }
 })();
 
 // ===== Dieu khien =====
