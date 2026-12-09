@@ -973,29 +973,21 @@ $('list').addEventListener('change', e => {
 });
 
 // ===== Gui bai qua bot Telegram =====
-// Web tinh khong tu dieu khien bot duoc, nen nut nay: copy san "link start end"
-// + mo thang chat bot -> nguoi dung chi dan + gui. Bot (chay tren PC) se tai,
-// cat start->end, gui file nhac ve Telegram.
-let tgBot = localStorage.getItem('tgBot') || '';
-function botText(it) {
-  const parts = [it.url];
-  if ((it.start || 0) > 0 || it.end != null) parts.push(fmt(it.start || 0));
-  if (it.end != null) parts.push(fmt(it.end));
-  return parts.join(' ');
+// Trinh duyet KHONG cho trang web tu day file sang Telegram. Nut nay mo san
+// khung "chia se" cua Telegram voi link + doan can cat -> nguoi dung chi cham
+// vao bot la gui. Bot (chay tren PC) se tai, cat start->end, gui file nhac ve.
+function dlRange(it) {
+  const s = it.start || 0;
+  if (!s && it.end == null) return '';                        // full bai
+  return fmt(s) + '-' + (it.end != null ? fmt(it.end) : '');  // vd 0:30-2:45 hoac 0:30-
 }
 function sendToBot(i) {
   const it = items[i];
   if (!it) return;
-  const text = botText(it);
-  // copy san de dan vao bot (khong await -> giu user-gesture cho window.open)
-  try { navigator.clipboard.writeText(text); } catch (e) {}
-  // lan dau hoi @username bot, luu lai cho lan sau
-  if (!tgBot) {
-    const v = (prompt('Nhập @username bot Telegram của mày (vd: mymusic_bot, không cần @):') || '').trim().replace(/^@/, '');
-    if (v) { tgBot = v; localStorage.setItem('tgBot', v); }
-  }
-  if (tgBot) window.open('https://t.me/' + encodeURIComponent(tgBot), '_blank');
-  // bao da copy
+  const range = dlRange(it);
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(it.url) +
+              (range ? '&text=' + encodeURIComponent(range) : '');
+  window.open(url, '_blank');
   const btn = document.querySelector('[data-tg="' + i + '"]');
   if (btn) { const old = btn.textContent; btn.textContent = '✓'; setTimeout(() => { btn.textContent = old; }, 1200); }
 }
