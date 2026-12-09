@@ -650,6 +650,7 @@ let mainLoading = false; // dang tai bai nguoi dung chon -> khong cho tai truoc 
 let anchorWall = 0;   // Date.now() luc co vi tri that gan nhat
 let anchorPos = 0;    // vi tri (giay) tuong ung anchorWall
 let activateWall = 0; // Date.now() luc bat dau segment (de settle seek khi tab an)
+let pendingResume = -1; // bai cho phat lai khi quay lai tab (tab an khong tai duoc bai moi)
 
 const norm = u => String(u).replace(/^https?:\/\/(www\.|m\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
 const bigArt = u => u ? u.replace('-large.', '-t500x500.') : '';
@@ -744,7 +745,7 @@ function activate(p) {
 }
 
 // Tai truoc bai ke tiep vao trinh phat con lai
-function schedulePreload(delay = 1500) {
+function schedulePreload(delay = 500) {
   clock.clear(preloadTimer);
   preloadTimer = clock.set(() => {
     if (cur < 0 || !items.length || mainLoading) return;
@@ -802,6 +803,9 @@ function playIndex(i) {
 
 function skipBad(it) {
   if (items[cur] !== it) return;
+  // Tab an: tai bai that bai la do trinh duyet bop iframe (KHONG phai link hong).
+  // Dung bo qua/danh dau hong -> cho quay lai tab roi phat tiep bai nay.
+  if (document.hidden) { pendingResume = cur; A().w.pause(); switching = false; return; }
   it.bad = true; save(); render();
   fails++;
   if (fails >= items.length) {
@@ -871,6 +875,14 @@ P.forEach(p => {
     if (endSec != null && est >= endSec) segmentDone();
   }
 })();
+
+// Quay lai tab (hien hinh tro lai): phat tiep bai bi ket khi dang an, hoac
+// day lai play phong truong hop iframe bi throttle khi an.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (pendingResume >= 0) { const i = pendingResume; pendingResume = -1; playIndex(i); return; }
+  if (cur >= 0 && playing) A().w.play();
+});
 
 // ===== Dieu khien =====
 $('btnPlay').onclick = () => {
